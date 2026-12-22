@@ -434,9 +434,10 @@ class sLSTMCellBase(nn.Module):
                     )
 
     def _check_input(self, input: torch.Tensor) -> None:
-        assert self.config.hidden_size * self.config.num_gates == input.size(
-            -1
-        ), f"Input size mismatch: Expected input size {self.config.hidden_size * self.config.num_gates}, but got {input.size(-1)}."
+        if not torch.onnx.is_in_onnx_export() and not torch.jit.is_tracing():
+            assert self.config.hidden_size * self.config.num_gates == input.size(
+                -1
+            ), f"Input size mismatch: Expected input size {self.config.hidden_size * self.config.num_gates}, but got {input.size(-1)}."
 
     def _zero_state(self, input: torch.Tensor) -> torch.Tensor:
         """Returns a zeros state matching dtype and batch size of `input`.
@@ -461,11 +462,12 @@ class sLSTMCellBase(nn.Module):
         if state is None:
             state = self._zero_state(input)
         else:
-            assert state.shape == (
-                self.config.num_states,
-                input.shape[1],
-                self.config.hidden_size,
-            )
+            if not torch.onnx.is_in_onnx_export() and not torch.jit.is_tracing():
+                assert state.shape == (
+                    self.config.num_states,
+                    input.shape[1],
+                    self.config.hidden_size,
+                )
         return state
 
     def _get_final_state(self, all_states: torch.Tensor) -> torch.Tensor:

@@ -36,8 +36,9 @@ def slstm_forward(
     num_heads = R.shape[0]
     head_dim = R.shape[2]
 
-    assert batch_dim == states.shape[1]
-    assert hidden_dim == states.shape[2]
+    if not torch.onnx.is_in_onnx_export() and not torch.jit.is_tracing():
+        assert batch_dim == states.shape[1]
+        assert hidden_dim == states.shape[2]
 
     g = torch.zeros(
         [sequence_dim + 1, num_gates_t, batch_dim, hidden_dim],
@@ -96,8 +97,9 @@ def slstm_forward_step(
     num_heads = R.shape[0]
     head_dim = R.shape[2]
 
-    assert batch_dim == states.shape[1]
-    assert hidden_dim == states.shape[2]
+    if not torch.onnx.is_in_onnx_export() and not torch.jit.is_tracing():
+        assert batch_dim == states.shape[1]
+        assert hidden_dim == states.shape[2]
 
     g = torch.zeros(
         [sequence_dim + 1, num_gates_t, batch_dim, hidden_dim],

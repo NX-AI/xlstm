@@ -1,6 +1,5 @@
 # Copyright (c) NXAI GmbH and its affiliates 2024
 # Maximilian Beck, Korbinian Pöppel
-import math
 from typing import Optional
 
 import torch
@@ -40,7 +39,12 @@ def parallel_stabilized_simple(
 
     # forget gate matrix
     log_fgates = torch.nn.functional.logsigmoid(fgate_preact)  # (B, NH, S, 1)
-    if lower_triangular_matrix is None or S < lower_triangular_matrix.size(-1):
+    if (
+        lower_triangular_matrix is None
+        or torch.jit.is_tracing()
+        or torch.onnx.is_in_onnx_export()
+        or S < lower_triangular_matrix.size(-1)
+    ):
         ltr = torch.tril(torch.ones((S, S), dtype=torch.bool, device=_device))
     else:
         ltr = lower_triangular_matrix
@@ -75,7 +79,7 @@ def parallel_stabilized_simple(
     log_D_matrix_stabilized = log_D_matrix - max_log_D  # (B, NH, S, S)
     D_matrix = torch.exp(log_D_matrix_stabilized)  # (B, NH, S, S)
 
-    keys_scaled = keys / math.sqrt(DH)
+    keys_scaled = keys / (DH ** 0.5)
 
     # combination matrix C
     qk_matrix = queries @ keys_scaled.transpose(-2, -1)  # (B, NH, S, S)
@@ -131,7 +135,7 @@ def recurrent_step_stabilized_simple(
     fg_act = torch.exp(log_fg_act + m_state - m_state_new)  # (B, NH, 1, 1)
     ig_act = torch.exp(igate_preact - m_state_new)  # (B, NH, 1, 1)
 
-    k_scaled = k / math.sqrt(DH)
+    k_scaled = k / (DH ** 0.5)
 
     c_state_new = fg_act * c_state + ig_act * (k_scaled @ v.transpose(-1, -2))  # (B, NH, DH, DH)
     n_state_new = fg_act * n_state + ig_act * k_scaled  # (B, NH, DH, 1)
@@ -165,7 +169,7 @@ def chunkwise_simple(
     _dtype, _device = queries.dtype, queries.device
 
     # form chunks
-    q = queries.view(B, NH, NS, CS, DH) / math.sqrt(DH)
+    q = queries.view(B, NH, NS, CS, DH) / (DH ** 0.5)
     k = keys.view(B, NH, NS, CS, DH)
     v = values.view(B, NH, NS, CS, DH)
 
