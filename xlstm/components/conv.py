@@ -37,13 +37,14 @@ def conv1d_step(
         conv_state (torch.Tensor): (B, KS, D)
         conv1d_weight (torch.Tensor): (KS, D)
     """
-    assert (
-        x.shape[0] == conv_state.shape[0]
-    ), f"x has batch size {x.shape[0]} but conv_state has batch size {conv_state.shape[0]}"
-    assert (
-        x.shape[2] == conv_state.shape[2]
-    ), f"x has feature dimension {x.shape[2]} but conv_state has feature dimension {conv_state.shape[2]}"
-    assert x.shape[1] == 1, f"x has sequence length {x.shape[1]} but it should be 1"
+    if not torch.onnx.is_in_onnx_export() and not torch.jit.is_tracing():
+        assert (
+            x.shape[0] == conv_state.shape[0]
+        ), f"x has batch size {x.shape[0]} but conv_state has batch size {conv_state.shape[0]}"
+        assert (
+            x.shape[2] == conv_state.shape[2]
+        ), f"x has feature dimension {x.shape[2]} but conv_state has feature dimension {conv_state.shape[2]}"
+        assert x.shape[1] == 1, f"x has sequence length {x.shape[1]} but it should be 1"
     conv_state.copy_(torch.roll(conv_state, shifts=-1, dims=1))
     conv_state[:, -1:, :] = x
     y = torch.sum(conv_state * conv1d_weight, dim=1, keepdim=True)

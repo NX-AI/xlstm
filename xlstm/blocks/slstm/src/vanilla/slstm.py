@@ -22,10 +22,7 @@ def slstm_forward_pointwise(
     iraw, fraw, zraw, oraw = torch.unbind(raw.view(raw.shape[0], 4, -1), dim=1)
     # with torch.no_grad():  # THE difference to maxg aka max_gradient (here max / max_static)
     logfplusm = m + logsigmoid(fraw)
-    if torch.all(n == 0.0):
-        mnew = iraw
-    else:
-        mnew = torch.max(iraw, logfplusm)
+    mnew = torch.where(n == 0.0, iraw, torch.max(iraw, logfplusm))
     ogate = torch.sigmoid(oraw)
     igate = torch.minimum(torch.exp(iraw - mnew), torch.ones_like(iraw))
     fgate = torch.minimum(torch.exp(logfplusm - mnew), torch.ones_like(iraw))

@@ -81,7 +81,8 @@ class mLSTMCell(nn.Module):
         **kwargs,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
         B, S, _ = q.shape  # (B, S, H)
-        assert S == 1, f"mLSTMCell.step only supports sequence length S=1, but got S={S}."
+        if not torch.onnx.is_in_onnx_export() and not torch.jit.is_tracing():
+            assert S == 1, f"mLSTMCell.step only supports sequence length S=1, but got S={S}."
 
         if_gate_input = torch.cat([q, k, v], dim=-1)
         q = q.view(B, S, self.config.num_heads, -1)  # (B, S, NH, DH)
@@ -110,9 +111,10 @@ class mLSTMCell(nn.Module):
             n_state = n_state.to(device=q.device, dtype=q.dtype)
             m_state = m_state.to(device=q.device, dtype=q.dtype)
 
-        assert c_state.shape == (B, NH, DH, DH), f"Expected c_state shape {(B, NH, DH, DH)}, but got {c_state.shape}."
-        assert n_state.shape == (B, NH, DH, 1), f"Expected n_state shape {(B, NH, DH, 1)}, but got {n_state.shape}."
-        assert m_state.shape == (B, NH, 1, 1), f"Expected m_state shape {(B, NH, 1, 1)}, but got {m_state.shape}."
+        if not torch.onnx.is_in_onnx_export() and not torch.jit.is_tracing():
+            assert c_state.shape == (B, NH, DH, DH), f"Expected c_state shape {(B, NH, DH, DH)}, but got {c_state.shape}."
+            assert n_state.shape == (B, NH, DH, 1), f"Expected n_state shape {(B, NH, DH, 1)}, but got {n_state.shape}."
+            assert m_state.shape == (B, NH, 1, 1), f"Expected m_state shape {(B, NH, 1, 1)}, but got {m_state.shape}."
 
         h_state, mlstm_state = self.backend_fn_step(
             c_state=c_state,
